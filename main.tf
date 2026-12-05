@@ -104,6 +104,7 @@ resource "azurerm_linux_web_app" "alweb" {
   location                  = var.location
   service_plan_id           = azurerm_service_plan.asp.id
   virtual_network_subnet_id = azurerm_subnet.app.id
+  https_only                = true
 
   site_config {
     application_stack {
