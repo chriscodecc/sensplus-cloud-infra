@@ -100,16 +100,78 @@ resource "azurerm_service_plan" "asp" {
 }
 
 resource "azurerm_linux_web_app" "alweb" {
-  name                      = "app-senspulse-dev-chriscodecc"
+  name                      = "app-senspulse-chriscodecc"
   resource_group_name       = azurerm_resource_group.rg.name
   location                  = var.location
   service_plan_id           = azurerm_service_plan.asp.id
   virtual_network_subnet_id = azurerm_subnet.app.id
   https_only                = true
 
+
   site_config {
     application_stack {
       node_version = "20-lts"
     }
   }
+
+  identity {
+    type = "SystemAssigned"
+  }
+
+  app_settings = {
+    "DB_PASSWORD" = "@Microsoft.KeyVault(SecretUri=${azurerm_key_vault_secret.db_password.versionless_id})"
+  }
+}
+
+# Retrieve current tenant and user ID
+data "azurerm_client_config" "current" {}
+
+# Azure Key Vault 
+resource "azurerm_key_vault" "kv" {
+  name                       = "kv-senspulse-chriscodecc"
+  location                   = azurerm_resource_group.rg.location
+  resource_group_name        = azurerm_resource_group.rg.name
+  tenant_id                  = data.azurerm_client_config.current.tenant_id
+  sku_name                   = "standard"
+  soft_delete_retention_days = 7
+  purge_protection_enabled   = false
+  enable_rbac_authorization  = false
+}
+
+# Zugriffsrichtlinie 1: Terraform-Ausführender darf das Secret anlegen und verwalten
+resource "azurerm_key_vault_access_policy" "terraform_user" {
+  key_vault_id = azurerm_key_vault.kv.id
+  tenant_id    = data.azurerm_client_config.current.tenant_id
+  object_id    = data.azurerm_client_config.current.object_id
+
+  secret_permissions = [
+    "Get",
+    "List",
+    "Set",
+    "Delete",
+    "Purge",
+  ]
+}
+
+# Access Policy 2: Web app is permitted only to read secrets via its managed identity
+resource "azurerm_key_vault_access_policy" "webapp_access" {
+  key_vault_id = azurerm_key_vault.kv.id
+  tenant_id    = data.azurerm_client_config.current.tenant_id
+  object_id    = azurerm_linux_web_app.alweb.identity[0].principal_id
+
+  secret_permissions = [
+    "Get",
+    "List",
+  ]
+}
+
+# database password
+resource "azurerm_key_vault_secret" "db_password" {
+  name         = "db-password"
+  value        = var.db_password
+  key_vault_id = azurerm_key_vault.kv.id
+
+  depends_on = [
+    azurerm_key_vault_access_policy.terraform_user
+  ]
 }
