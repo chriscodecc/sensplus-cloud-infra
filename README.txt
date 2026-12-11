@@ -39,9 +39,8 @@ Für die reproduzierbare Ausführung werden folgende Werkzeuge und Zugänge ben�
 
 ```text
 senspulse-cloud-infra/
-├── main.tf                 # Provider-Konfiguration und Deklaration aller Azure-Ressourcen
+├── main.tf                 # Provider-Konfiguration, Deklaration aller Azure-Ressourcen und Outputs
 ├── variables.tf            # Variablendefinitionen (Region, Zugangsdaten, Parameter)
-├── outputs.tf              # Ausgabe der generierten Web-App-URL nach dem Rollout
 ├── terraform.tfvars        # Lokale Variablenwerte (nicht im Git-Repository enthalten)
 ├── server.js               # Minimale Node.js-Testapplikation für den HTTPS-Funktionsnachweis
 ├── .gitignore              # Ausschluss von *.tfstate, .terraform/ und terraform.tfvars
